@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Orça Fácil</title>
+<meta name="claude:search" content="Calculadora de orçamentos em português para serviços e produtos, por metro quadrado, metro linear ou unidade. A pessoa cadastra preços, monta o orçamento e copia o texto. Visual de trena, com destaque amarelo.">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e9edf0;--card:#fff;--ink:#1c2b36;--soft:#566874;--line:#c3ced5;--tape:#ffc61a;--on:#1c2b36;--bad:#b3261e;box-sizing:border-box;color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#121a20;--card:#1c272f;--ink:#e8eef2;--soft:#9db0bc;--line:#384954;--bad:#ff8a80;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#121a20;--card:#1c272f;--ink:#e8eef2;--soft:#9db0bc;--line:#384954;--bad:#ff8a80;color-scheme:dark}
+*{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Barlow,system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:16px}
+h1{margin:0 0 12px;font-size:28px}h2{font-size:19px;margin:0 0 10px}
+nav{display:flex;gap:6px;margin-bottom:14px}nav button{flex:1}
+section{background:var(--card);border-radius:10px;padding:14px;margin-bottom:14px}
+label{display:block;font-size:14px;color:var(--soft);margin-bottom:10px}
+input,select,textarea{width:100%;display:block;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px;margin-top:3px}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+button{font:600 16px Barlow,system-ui,sans-serif;padding:11px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.p,button[aria-pressed=true]{background:var(--tape);border-color:var(--tape);color:var(--on)}
+.w{width:100%}
+:focus-visible{outline:3px solid var(--tape);outline-offset:2px}
+.chk{display:flex;gap:8px;align-items:center}.chk input{width:20px;height:20px;margin:0}
+.row{display:flex;gap:10px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:9px 0}
+.row small{display:block;color:var(--soft)}.row button{padding:6px 10px;font-size:14px}
+.total{background:var(--tape) repeating-linear-gradient(90deg,var(--on) 0 1px,transparent 1px 10px) top/100% 9px no-repeat;color:var(--on);border-radius:8px;padding:18px 14px 10px;margin:12px 0;display:flex;justify-content:space-between;align-items:baseline}
+.total b{font-size:32px}
+#prev{font-weight:700;font-size:20px;margin:0 0 10px}
+#aviso{color:var(--bad)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Orça Fácil</h1>
+<p id="aviso" role="status"></p>
+<nav>
+<button data-tab="orc" aria-pressed="true">Orçamento</button>
+<button data-tab="cad" aria-pressed="false">Cadastro</button>
+<button data-tab="bkp" aria-pressed="false">Backup</button>
+</nav>
+
+<div id="orc">
+<section>
+<h2>Adicionar item</h2>
+<label>Buscar item salvo ou serviço<input id="sel" type="search" list="dl" autocomplete="off" placeholder="Digite para pesquisar"></label>
+<datalist id="dl"></datalist>
+<p><button class="w" id="limpar">Novo / digitar na hora (limpar campos)</button></p>
+<label>Descrição<input id="nome" placeholder="Ex.: Portão de ferro"></label>
+<div class="g">
+<label>Cobrar por<select id="tipo"></select></label>
+<label id="lQ">Quantidade<input id="qtd" inputmode="decimal" value="1"></label>
+<label id="lL">Largura (m)<input id="larg" inputmode="decimal"></label>
+<label id="lA">Altura (m)<input id="alt" inputmode="decimal"></label>
+<label id="lP">Comprimento (m)<input id="prof" inputmode="decimal"></label>
+<label id="lM">Preço do material (R$)<input id="mat" inputmode="decimal"></label>
+<label id="lB">Preço vale para<input id="base" inputmode="decimal" value="1"></label>
+<label id="lO">Mão de obra (R$)<input id="mo" inputmode="decimal"></label>
+</div>
+<label id="lC">A mão de obra é cobrada<select id="mob"><option value="med">por unidade de medida (m², hora, serviço…)</option><option value="peca">por peça (cada portão, janela…)</option><option value="fixo">valor fixo, uma vez só</option></select></label>
+<label class="chk"><input type="checkbox" id="salvar">Salvar este preço no cadastro</label>
+<p id="prev"></p>
+<button class="p w" id="add">Adicionar ao orçamento</button>
+</section>
+<section>
+<h2>Seu orçamento</h2>
+<div id="linhas"></div>
+<div class="g" style="margin-top:12px">
+<label>Cliente<input id="cli"></label>
+<div style="margin-bottom:10px"><label for="desc" style="margin-bottom:3px">Desconto</label><div style="display:flex;gap:6px"><input id="desc" inputmode="decimal" placeholder="0" style="flex:1;min-width:0;margin-top:0"><select id="descTipo" aria-label="Tipo de desconto" style="width:76px;flex:none;margin-top:0;padding:10px 4px"><option value="rs">R$</option><option value="pct">%</option></select></div><small id="dPrev" style="display:block;color:var(--soft);font-size:13px"></small></div>
+</div>
+<label>Nome do serviço completo<input id="proj" placeholder="Ex.: Portão de correr 3 × 2 m"></label>
+<label>Observações<input id="obs" placeholder="Prazo, pagamento, validade"></label>
+<div class="total"><span>Total</span><b id="tot"></b></div>
+<label>Como enviar<select id="det"><option value="tudo">Itens com valores</option><option value="nomes">Itens sem valores, só o total</option><option value="um">Um serviço só (sem lista de materiais)</option></select></label>
+<label>Texto para enviar<textarea id="txt" rows="8" readonly></textarea></label>
+<button class="p w" id="copiar">Copiar orçamento</button>
+<p><button class="w" id="guardar">Salvar orçamento completo</button></p>
+<p><button class="w" id="novo">Começar novo orçamento</button></p>
+</section>
+</div>
+
+<div id="cad" hidden><section><label>Pesquisar por nome ou cliente<input id="filtro" type="search"></label><h2>Serviços completos</h2><div id="projs"></div><h2 style="margin-top:18px">Itens soltos</h2><div id="lista"></div></section></div>
+
+<div id="bkp" hidden><section>
+<h2>Backup e troca de aparelho</h2>
+<p>Os dados ficam só neste navegador. Para levar ao celular ou PC, copie o backup, envie para você mesmo e restaure no outro aparelho.</p>
+<button class="p w" id="exp">Copiar backup</button>
+<label style="margin-top:14px">Colar backup aqui<textarea id="imp" rows="5"></textarea></label>
+<button class="w" id="rest">Restaurar backup</button>
+</section></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const brl=v=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const DEC=['kg','l','h','km'];
+const num=(s,dec=false)=>{
+  if(typeof s==='number')return Number.isFinite(s)?Math.max(0,s):0;
+  const r=String(s).trim();
+  if(/^-?\d+(\.\d+)?e[+-]?\d+$/i.test(r))return Math.max(0,parseFloat(r)||0);
+  s=r.replace(/[^\d.,-]/g,'');
+  if(!s)return 0;
+  if(s.includes(',')&&s.includes('.')){
+    s=s.lastIndexOf(',')>s.lastIndexOf('.')?s.replace(/\./g,'').replace(',','.'):s.replace(/,/g,'');
+  }else if(s.includes(',')){
+    s=s.replace(/,/g,'.');
+  }else if(/^[1-9]\d{0,2}(\.\d{3})+$/.test(s)&&(!dec||(s.match(/\./g)||[]).length>1)){
+    s=s.replace(/\./g,'');
+  }
+  const v=parseFloat(s);
+  return Number.isFinite(v)?Math.max(0,v):0;
+};
+const br=n=>String(n).replace('.',',');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const UN={m2:'m²',m:'metro',un:'unidade',cx:'caixa',pct:'pacote',dz:'dúzia',kg:'kg',g:'g',l:'litro',ml:'ml',m3:'m³',h:'hora',dia:'diária',vis:'visita',sv:'serviço',km:'km'};
+const SIM={kg:'kg',g:'g',l:'L',ml:'ml',h:'h',km:'km'};
+const SUG=[['Instalação de suporte de TV','sv'],['Troca de torneira','sv'],['Troca de chuveiro','sv'],['Troca de tomada ou interruptor','un'],['Instalação de ventilador de teto','sv'],['Instalação de luminária','un'],['Montagem de móveis','sv'],['Desentupimento de pia ou ralo','sv'],['Troca de fechadura','sv'],['Instalação de cortina ou varal','sv'],['Pintura de parede','m2'],['Assentamento de piso','m2'],['Reparo de telhado','h'],['Pequenos reparos','h'],['Visita técnica','vis'],['Diária de serviços gerais','dia']].map(([nome,tipo])=>({nome,tipo}));
+$('tipo').innerHTML=Object.entries(UN).map(([k,v])=>`<option value="${k}">${k==='m2'?'m² (largura × altura)':k==='m'?'metro linear':v}</option>`).join('');
+const CAMPOS=['cli','desc','obs','proj','descTipo'];
+const calcDesc=(sub,val,tipo)=>{
+  const v=num(val,tipo==='pct');
+  if(tipo==='pct'){const p=Math.min(v,100);return{p,d:Math.round((sub*p/100+Number.EPSILON)*100)/100}}
+  return{p:0,d:Math.min(v,sub)};
+};
+$('descTipo').onchange=()=>{texto();gravar()};
+let projetos=[],ed=null;
+const HORA=['h','dia','vis','km'],DIM={m:['larg'],m2:['larg','alt'],m3:['larg','alt','prof']};
+const soma=l=>l.reduce((s,x)=>s+x.total,0);
+let itens=[],linhas=[],db,editando=null;
+
+const aviso=m=>{$('aviso').textContent=m;clearTimeout(aviso.t);aviso.t=setTimeout(()=>$('aviso').textContent='',5000)};
+function abrir(){return new Promise((ok,no)=>{const r=indexedDB.open('orcaFacil',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+function ler(k){return new Promise((ok,no)=>{const r=db.transaction('kv').objectStore('kv').get(k);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+function gravar(){
+  if(!db)return aviso('Não foi possível salvar neste navegador.');
+  try{const t=db.transaction('kv','readwrite'),s=t.objectStore('kv');
+  s.put(itens,'itens');s.put(projetos,'projetos');
+  s.put({linhas,campos:CAMPOS.map(c=>$(c).value)},'rascunho');
+  t.onerror=t.onabort=()=>aviso('Erro ao salvar.')}catch(e){aviso('Erro ao salvar.')}
+}
+function form(){const tipo=$('tipo').value,sem=HORA.includes(tipo);return{nome:$('nome').value.trim(),tipo,mat:sem?0:num($('mat').value),mo:num($('mo').value),mob:$('mob').value,base:sem||tipo==='sv'?1:num($('base').value,DEC.includes(tipo)||!!DIM[tipo])||1}}
+function calcular(){
+  const f=form(),q=num($('qtd').value,DEC.includes(f.tipo)),d=(DIM[f.tipo]||[]).map(id=>num($(id).value,true));
+  const med=d.reduce((a,b)=>a*b,1);
+  const total=Math.round((q*med*f.mat/f.base+f.mo*(f.mob==='med'?q*med:f.mob==='peca'?q:1))*100)/100;
+  const qt=SIM[f.tipo]?br(q)+' '+SIM[f.tipo]:br(q)+'×';
+  const medida=d.length?d.map(br).join(' × ')+' m':'';
+  return{nome:f.nome,q,qt,medida,total:q>0&&med>0?total:0,f:{...f,qtd:$('qtd').value,larg:$('larg').value,alt:$('alt').value,prof:$('prof').value}};
+}
+function atualizar(){
+  const t=$('tipo').value;
+  const d=DIM[t],sem=HORA.includes(t),p=$('mob').options[1];
+  $('lL').hidden=!d;$('lA').hidden=!d||d.length<2;$('lP').hidden=!d||d.length<3;
+  $('lM').hidden=$('lC').hidden=sem;$('lB').hidden=sem||t==='sv';
+  $('lO').firstChild.textContent=sem?`Valor por ${UN[t]} (R$)`:'Mão de obra (R$)';
+  p.hidden=p.disabled=!d;
+  if(sem||(!d&&$('mob').value==='peca'))$('mob').value='med';
+  $('lL').firstChild.textContent=t==='m'?'Comprimento (m)':'Largura (m)';
+  $('lQ').firstChild.textContent=sem?`Quantidade (${UN[t]})`:SIM[t]?`Quanto vai usar (${SIM[t]})`:d?'Quantidade de peças':'Quantidade';
+  $('lB').firstChild.textContent=`Preço vale para quantos (${UN[t]})`;
+  const c=calcular();
+$('prev').textContent='Este item: '+brl(c.total)+(c.medida?` (${c.qt} ${c.medida})`:` (${c.qt})`);
+}
+function desenhar(){
+  const salvos=new Set(itens.map(i=>i.nome.toLowerCase())),busca=$('filtro').value.trim().toLowerCase();
+  $('dl').innerHTML=itens.map(i=>`<option value="${esc(i.nome)}">salvo</option>`).join('')+SUG.filter(s=>!salvos.has(s.nome.toLowerCase())).map(s=>`<option value="${s.nome}">sugestão</option>`).join('');
+  $('lista').innerHTML=itens.filter(i=>i.nome.toLowerCase().includes(busca)).map(i=>`<div class="row"><span>${esc(i.nome)}<small>Material ${brl(i.mat)} por ${br(i.base||1)} ${UN[i.tipo]}, mão de obra ${brl(i.mo)}</small></span><span><button data-ed="${esc(i.id)}">Editar</button> <button data-del="${esc(i.id)}">Excluir</button></span></div>`).join('')||'<p>Nada salvo ainda. Preencha um item e marque “Salvar este preço no cadastro”.</p>';
+  $('projs').innerHTML=projetos.filter(p=>(p.nome+' '+p.cliente).toLowerCase().includes(busca)).map(p=>{const s=soma(p.linhas),tot=Math.max(0,Math.round((s-calcDesc(s,p.desc||'',p.descTipo||'rs').d+Number.EPSILON)*100)/100);return`<div class="row"><span>${esc(p.nome)}<small>${esc(p.cliente||'Sem cliente')}, ${p.linhas.length} itens, ${brl(tot)}</small></span><span><button data-abrir="${esc(p.id)}">Abrir</button> <button data-dp="${esc(p.id)}">Excluir</button></span></div>`}).join('')||'<p>Nenhum serviço completo salvo.</p>';
+  $('linhas').innerHTML=linhas.map((x,n)=>`<div class="row"><span>${esc(x.qt||br(x.q)+'×')} ${esc(x.nome)}<small>${esc(x.medida)}</small></span><span>${brl(x.total)} ${x.f?`<button data-le="${n}">Editar</button> `:''}<button data-rm="${n}" aria-label="Remover">✕</button></span></div>`).join('')||'<p>Adicione o primeiro item acima.</p>';
+  texto();
+}
+function texto(){
+  const sub=linhas.reduce((s,x)=>s+x.total,0),dt=$('descTipo').value==='pct'?'pct':'rs',{p,d}=calcDesc(sub,$('desc').value,dt),total=Math.max(0,Math.round((sub-d+Number.EPSILON)*100)/100),modo=$('det').value,det=modo==='tudo';
+  $('tot').textContent=brl(total);
+  if($('dPrev'))$('dPrev').textContent=d&&dt==='pct'?`Equivale a -${brl(d)}`:'';
+  const c=$('cli').value.trim(),o=$('obs').value.trim();
+  let t='*Orçamento*\n'+(c?`Cliente: ${c}\n`:'')+`Data: ${new Date().toLocaleDateString('pt-BR')}\n\n`;
+  t+=modo==='um'?'• '+($('proj').value.trim()||'Serviço completo'):linhas.map(x=>`• ${x.qt||br(x.q)+'×'} ${x.nome}${x.medida?` (${x.medida})`:''}${det?': '+brl(x.total):''}`).join('\n');
+  if(d&&det)t+=`\n\nSubtotal: ${brl(sub)}\nDesconto${dt==='pct'?` (${br(p)}%)`:''}: -${brl(d)}`;
+  t+=`\n\n*Total: ${brl(total)}*`+(o?`\n\n${o}`:'');
+  $('txt').value=linhas.length?t:'';
+}
+async function copiar(t,msg){
+  try{await navigator.clipboard.writeText(t)}
+  catch(e){const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();const ok=document.execCommand('copy');a.remove();if(!ok)return aviso('Não consegui copiar. Selecione o texto e copie manualmente.')}
+  aviso(msg);scrollTo(0,0);
+}
+function confirmar(b){if(b.dataset.ok)return true;const antes=b.textContent;b.dataset.ok=1;b.textContent='Confirmar?';setTimeout(()=>{delete b.dataset.ok;b.textContent=antes},3000);return false}
+function aba(id){for(const b of document.querySelectorAll('nav button')){const on=b.dataset.tab===id;b.setAttribute('aria-pressed',on);$(b.dataset.tab).hidden=!on}}
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.tab)aba(d.tab);
+  if(d.le){const x=linhas[d.le];preencher(x.f);for(const k of ['qtd','larg','alt','prof'])$(k).value=x.f[k]||'';ed=+d.le;$('add').textContent='Atualizar item';atualizar();scrollTo(0,0)}
+  if(d.abrir&&(!linhas.length||confirmar(b))){const p=projetos.find(x=>x.id===d.abrir);linhas=structuredClone(p.linhas);[p.cliente,p.desc,p.obs,p.nome,p.descTipo==='pct'?'pct':'rs'].forEach((v,n)=>$(CAMPOS[n]).value=v||'');limpar();gravar();desenhar();aba('orc');scrollTo(0,0)}
+  if(d.dp&&confirmar(b)){projetos=projetos.filter(p=>p.id!==d.dp);gravar();desenhar()}
+  if(d.rm){linhas.splice(d.rm,1);limpar();gravar();desenhar()}
+  if(d.del&&confirmar(b)){itens=itens.filter(i=>i.id!==d.del);limpar();gravar();desenhar()}
+  if(d.ed){const i=itens.find(x=>x.id===d.ed);aba('orc');preencher(i);$('salvar').checked=true;aviso('Altere os valores e toque em “Salvar este preço”.');$('add').textContent='Salvar este preço';editando=i.id;scrollTo(0,0)}
+});
+function escolher(){
+  const v=$('sel').value.trim().toLowerCase(),igual=x=>x.nome.toLowerCase()===v,i=itens.find(igual)||SUG.find(igual);
+  if(i)preencher(i);
+}
+function limpar(){$('sel').value='';preencher()}
+function preencher(i){
+  editando=ed=null;$('qtd').value=1;$('larg').value=$('alt').value=$('prof').value='';$('add').textContent='Adicionar ao orçamento';$('salvar').checked=false;
+  $('nome').value=i?i.nome:'';$('tipo').value=i?i.tipo:'m2';$('mob').value=i&&i.mob||'med';
+  $('mat').value=i&&i.mat!=null?br(i.mat):'';$('mo').value=i&&i.mo!=null?br(i.mo):'';
+  $('base').value=i&&i.base?br(i.base):padrao($('tipo').value);
+  atualizar();
+}
+function salvarItem(){
+  const f=form(),atual=itens.find(i=>editando?i.id===editando:i.nome.toLowerCase()===f.nome.toLowerCase());
+  if(atual)Object.assign(atual,f);else itens.push({id:'i'+Date.now(),...f});
+  itens.sort((a,b)=>a.nome.localeCompare(b.nome));
+}
+$('add').onclick=()=>{
+  const x=calcular();
+  if(!x.nome)return aviso('Escreva a descrição do item.'),scrollTo(0,0);
+  if(editando){salvarItem();gravar();limpar();desenhar();aba('cad');return}
+  if(!x.q||!x.total)return aviso('Preencha quantidade, medidas e preço.'),scrollTo(0,0);
+  if($('salvar').checked)salvarItem();
+  const novo=ed===null;if(novo)linhas.push(x);else linhas[ed]=x;
+  gravar();limpar();desenhar();
+  aviso(novo?'Item adicionado.':'Item atualizado.');
+};
+function padrao(t){return t==='g'||t==='ml'?1000:1}
+$('sel').oninput=escolher;
+$('sel').onfocus=()=>$('sel').value='';
+$('tipo').onchange=()=>{$('base').value=padrao($('tipo').value);if(['kg','g','l','ml'].includes($('tipo').value))$('mob').value='fixo';atualizar()};
+$('guardar').onclick=()=>{
+  const nome=$('proj').value.trim(),cliente=$('cli').value.trim();
+  if(!nome||!linhas.length)return aviso('Adicione itens e dê um nome ao serviço.'),scrollTo(0,0);
+  const chave=(nome+'|'+cliente).toLowerCase(),velho=projetos.find(p=>(p.nome+'|'+p.cliente).toLowerCase()===chave);
+  const p={id:velho?velho.id:'p'+Date.now(),nome,cliente,desc:$('desc').value,descTipo:$('descTipo').value,obs:$('obs').value,linhas:structuredClone(linhas)};
+  projetos=[p,...projetos.filter(x=>x.id!==p.id)];
+  gravar();desenhar();aviso('Serviço completo salvo no Cadastro.');scrollTo(0,0);
+};
+$('limpar').onclick=()=>{limpar();aviso('Campos limpos.')};
+$('filtro').oninput=desenhar;
+$('orc').addEventListener('input',e=>{atualizar();texto();if(CAMPOS.includes(e.target.id))gravar()});
+$('copiar').onclick=()=>linhas.length?copiar($('txt').value,'Orçamento copiado.'):aviso('Adicione um item antes.');
+$('novo').onclick=e=>{if(!confirmar(e.target))return;linhas=[];CAMPOS.forEach(c=>$(c).value=c==='descTipo'?'rs':'');limpar();gravar();desenhar();scrollTo(0,0)};
+$('exp').onclick=()=>copiar(JSON.stringify({itens,projetos}),'Backup copiado.');
+$('rest').onclick=()=>{
+  try{const novos=JSON.parse($('imp').value).itens.map(i=>{if(!i.nome||!UN[i.tipo])throw 0;return{id:String(i.id),nome:String(i.nome),tipo:i.tipo,mat:num(br(+i.mat||0)),mo:num(br(+i.mo||0)),mob:['peca','fixo'].includes(i.mob)?i.mob:'med',base:num(br(+i.base||1))||1}});
+  const ps=(JSON.parse($('imp').value).projetos||[]).map(p=>({...p,nome:String(p.nome),cliente:String(p.cliente||''),linhas:p.linhas.map(x=>({...x,total:+x.total||0}))}));
+  projetos=[...new Map([...projetos,...ps].map(p=>[p.id,p])).values()];
+  const m=new Map(itens.map(i=>[i.id,i]));novos.forEach(i=>m.set(i.id,i));itens=[...m.values()];
+  gravar();desenhar();$('imp').value='';aviso('Backup restaurado.')}
+  catch(e){aviso('Backup inválido. Cole o texto completo.')}
+};
+(async()=>{
+  try{db=await abrir();itens=await ler('itens')||[];projetos=await ler('projetos')||[];const r=await ler('rascunho');if(r){linhas=r.linhas;CAMPOS.forEach((c,n)=>{const v=r.campos?.[n];$(c).value=c==='descTipo'?(v==='pct'?'pct':'rs'):(v||'')})}}
+  catch(e){db=null;aviso('Este navegador bloqueou o salvamento. Nada ficará guardado.')}
+  limpar();desenhar();
+})();
+</script>
+</body>
+</html>
