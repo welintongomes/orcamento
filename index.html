@@ -38,9 +38,10 @@ button.p,button[aria-pressed=true]{background:var(--tape);border-color:var(--tap
 <h1>Orça Fácil</h1>
 <p id="aviso" role="status"></p>
 <nav>
-<button data-tab="orc" aria-pressed="true">Orçamento</button>
-<button data-tab="cad" aria-pressed="false">Cadastro</button>
-<button data-tab="bkp" aria-pressed="false">Backup</button>
+<button data-tab="orc" aria-pressed="true" style="font-size:14px;padding:10px 4px">Orçamento</button>
+<button data-tab="cad" aria-pressed="false" style="font-size:14px;padding:10px 4px">Cadastro</button>
+<button data-tab="emp" aria-pressed="false" style="font-size:14px;padding:10px 4px">Empresa</button>
+<button data-tab="bkp" aria-pressed="false" style="font-size:14px;padding:10px 4px">Backup</button>
 </nav>
 
 <div id="orc">
@@ -79,6 +80,11 @@ button.p,button[aria-pressed=true]{background:var(--tape);border-color:var(--tap
 </div>
 <label>Nome do serviço completo<input id="proj" placeholder="Ex.: Portão de correr 3 × 2 m"></label>
 <label>Observações<input id="obs" placeholder="Prazo, pagamento, validade"></label>
+<label class="chk" style="margin-top:4px"><input type="checkbox" id="usarSinal">Cobrar entrada para materiais neste orçamento</label>
+<div class="g" id="blocoSinal" hidden>
+<label>Entrada / sinal (%)<input id="sinalPct" inputmode="decimal" placeholder="Ex.: 40"></label>
+<div style="display:flex;align-items:center;font-size:13px;color:var(--soft);margin-bottom:10px;white-space:pre-line" id="sinalPrev"></div>
+</div>
 <div class="total"><span>Total</span><b id="tot"></b></div>
 <label>Como enviar<select id="det"><option value="tudo">Itens com valores</option><option value="nomes">Itens sem valores, só o total</option><option value="um">Um serviço só (sem lista de materiais)</option></select></label>
 <label>Texto para enviar<textarea id="txt" rows="8" readonly></textarea></label>
@@ -89,13 +95,31 @@ button.p,button[aria-pressed=true]{background:var(--tape);border-color:var(--tap
 </div>
 
 <div id="cad" hidden><section><label>Pesquisar por nome ou cliente<input id="filtro" type="search"></label><h2>Serviços completos</h2><div id="projs"></div><h2 style="margin-top:18px">Itens soltos</h2><div id="lista"></div></section></div>
-
+<div id="emp" hidden><section>
+<h2>Dados da empresa e condições</h2>
+<p style="font-size:14px;color:var(--soft);margin:0 0 12px">Tudo o que você salvar aqui entra automático em qualquer orçamento que copiar. Deixe em branco o que não quiser mostrar.</p>
+<label>Nome da empresa ou seu nome<input id="empNome" placeholder="Ex.: Silva Reparos Express"></label>
+<label>Chave Pix (opcional)<input id="empPix" placeholder="CPF, CNPJ, telefone, e-mail ou aleatória"></label>
+<div class="g">
+<label>Validade (dias)<input id="empVal" inputmode="numeric" placeholder="Ex.: 7"></label>
+<label>Entrada padrão (%)<input id="empSinal" inputmode="decimal" placeholder="Ex.: 35 ou 40"></label>
+</div>
+<p style="font-size:13px;color:var(--soft);margin:0 0 12px">A entrada é calculada para compra de materiais. Se não quiser cobrar de um cliente específico, basta desmarcar a caixinha na aba <b>Orçamento</b>.</p>
+<button class="p w" id="salvarEmp">Salvar dados da empresa</button>
+</section></div>
 <div id="bkp" hidden><section>
 <h2>Backup e troca de aparelho</h2>
-<p>Os dados ficam só neste navegador. Para levar ao celular ou PC, copie o backup, envie para você mesmo e restaure no outro aparelho.</p>
-<button class="p w" id="exp">Copiar backup</button>
-<label style="margin-top:14px">Colar backup aqui<textarea id="imp" rows="5"></textarea></label>
-<button class="w" id="rest">Restaurar backup</button>
+<p>Os dados ficam só neste navegador. Para não perder nada, baixe o arquivo de backup e guarde no Drive, no PC ou envie como <b>Documento</b> para você mesmo no WhatsApp.</p>
+<p id="bkpInfo" style="font-size:14px;color:var(--soft);margin:0 0 12px"></p>
+<div class="g">
+<button class="p" id="baixarJson">Baixar arquivo .json</button>
+<button id="baixarTxt">Baixar arquivo .txt</button>
+</div>
+<p style="margin:10px 0 0"><button class="w" id="impArq">Importar arquivo (.json ou .txt)</button><input id="arq" type="file" accept=".json,.txt,application/json,text/plain" hidden></p>
+<hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
+<button class="w" id="exp">Copiar texto (backups pequenos)</button>
+<label style="margin-top:12px">Ou colar o texto do backup aqui<textarea id="imp" rows="5" placeholder="Cole aqui o conteúdo copiado"></textarea></label>
+<button class="w" id="rest">Restaurar pelo texto</button>
 </section></div>
 </main>
 <script>
@@ -132,10 +156,42 @@ const calcDesc=(sub,val,tipo)=>{
 };
 $('descTipo').onchange=()=>{texto();gravar()};
 $('freteNome').onchange=()=>{texto();gravar()};
+$('usarSinal').onchange=()=>{atualizarSinal();texto();gravar()};
+$('sinalPct').oninput=()=>{texto();gravar()};
+$('salvarEmp').onclick=()=>{
+  const sinalAntigo=config.sinal;
+  const sp=Math.min(100,num($('empSinal').value,true));
+  const dias=Math.floor(num($('empVal').value));
+  config={
+    nome:$('empNome').value.trim(),
+    pix:$('empPix').value.trim(),
+    val:dias>0?String(dias):'',
+    sinal:sp>0?br(sp):''
+  };
+  preencherEmp();
+  if(sinalAntigo!==config.sinal||!$('sinalPct').value)aplicarSinalPadrao();
+  gravar();texto();aviso('Dados da empresa salvos.');scrollTo(0,0);
+};
 let projetos=[],ed=null;
 const HORA=['h','dia','vis','km'],DIM={m:['larg'],m2:['larg','alt'],m3:['larg','alt','prof']};
 const soma=l=>l.reduce((s,x)=>s+x.total,0);
 let itens=[],linhas=[],db,editando=null;
+let config={nome:'',pix:'',val:'',sinal:''};
+function preencherEmp(){
+  $('empNome').value=config.nome||'';
+  $('empPix').value=config.pix||'';
+  $('empVal').value=config.val||'';
+  $('empSinal').value=config.sinal||'';
+}
+function atualizarSinal(){
+  $('blocoSinal').hidden=!$('usarSinal').checked;
+}
+function aplicarSinalPadrao(){
+  const p=num(config.sinal,true);
+  $('usarSinal').checked=p>0;
+  $('sinalPct').value=p>0?br(p):'';
+  atualizarSinal();
+}
 
 const aviso=m=>{$('aviso').textContent=m;clearTimeout(aviso.t);aviso.t=setTimeout(()=>$('aviso').textContent='',5000)};
 function abrir(){return new Promise((ok,no)=>{const r=indexedDB.open('orcaFacil',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
@@ -143,8 +199,8 @@ function ler(k){return new Promise((ok,no)=>{const r=db.transaction('kv').object
 function gravar(){
   if(!db)return aviso('Não foi possível salvar neste navegador.');
   try{const t=db.transaction('kv','readwrite'),s=t.objectStore('kv');
-  s.put(itens,'itens');s.put(projetos,'projetos');
-  s.put({linhas,campos:CAMPOS.map(c=>$(c).value)},'rascunho');
+  s.put(itens,'itens');s.put(projetos,'projetos');s.put(config,'config');
+  s.put({linhas,campos:CAMPOS.map(c=>$(c).value),usarSinal:$('usarSinal').checked,sinalPct:$('sinalPct').value},'rascunho');
   t.onerror=t.onabort=()=>aviso('Erro ao salvar.')}catch(e){aviso('Erro ao salvar.')}
 }
 function form(){const tipo=$('tipo').value,sem=HORA.includes(tipo);return{nome:$('nome').value.trim(),tipo,mat:sem?0:num($('mat').value),mo:num($('mo').value),mob:$('mob').value,base:sem||tipo==='sv'?1:num($('base').value,DEC.includes(tipo)||!!DIM[tipo])||1,lucro:num($('lucro').value,true)}}
@@ -188,9 +244,15 @@ function desenhar(){
 }
 function texto(){
   const sub=linhas.reduce((s,x)=>s+x.total,0),dt=$('descTipo').value==='pct'?'pct':'rs',{p,d}=calcDesc(sub,$('desc').value,dt),fr=num($('frete').value),fn=$('freteNome').value||'Entrega',total=Math.max(0,Math.round((sub-d+fr+Number.EPSILON)*100)/100),modo=$('det').value,det=modo==='tudo';
+  const sp=$('usarSinal').checked?Math.min(100,num($('sinalPct').value,true)):0;
+  const ent=sp>0?Math.round((total*sp/100+Number.EPSILON)*100)/100:0;
+  const rest=sp>0?Math.max(0,Math.round((total-ent+Number.EPSILON)*100)/100):0;
   $('tot').textContent=brl(total);
   if($('dPrev'))$('dPrev').textContent=d&&dt==='pct'?`Equivale a -${brl(d)}`:'';
+  if($('sinalPrev'))$('sinalPrev').textContent=ent>0?`Entrada: ${brl(ent)}\nRestante: ${brl(rest)}`:'';
   const c=$('cli').value.trim(),o=$('obs').value.trim();
+  const emp=(config.nome||'').trim(),pix=(config.pix||'').trim(),dias=Math.floor(num(config.val));
+  const valTxt=dias>0?(()=>{const v=new Date();v.setDate(v.getDate()+dias);return`Orçamento válido por ${dias} ${dias===1?'dia':'dias'} (até ${v.toLocaleDateString('pt-BR')}).`})():'';
   let t='*Orçamento*\n'+(c?`Cliente: ${c}\n`:'')+`Data: ${new Date().toLocaleDateString('pt-BR')}\n\n`;
   t+=modo==='um'?'• '+($('proj').value.trim()||'Serviço completo'):linhas.map(x=>`• ${x.qt||br(x.q)+'×'} ${x.nome}${x.medida?` (${x.medida})`:''}${det?': '+brl(x.total):''}`).join('\n');
   if(det&&(d||fr)){
@@ -200,7 +262,16 @@ function texto(){
   }else if(fr){
     t+=`\n\n(Inclui ${fn.toLowerCase()})`;
   }
-  t+=`\n\n*Total: ${brl(total)}*`+(o?`\n\n${o}`:'');
+  t+=`\n\n*Total: ${brl(total)}*`;
+  if(ent>0)t+=`\n\n*Condições para execução:*\nEntrada de ${br(sp)}% para compra de materiais e início do serviço: ${brl(ent)}\nRestante na entrega/conclusão: ${brl(rest)}`;
+  if(o)t+=`\n\n${o}`;
+  if(valTxt||pix||emp){
+    const rod=[];
+    if(valTxt)rod.push(valTxt);
+    if(pix)rod.push(`Pix: ${pix}`);
+    if(emp)rod.push(`— ${emp}`);
+    t+='\n\n'+rod.join('\n');
+  }
   $('txt').value=linhas.length?t:'';
 }
 async function copiar(t,msg){
@@ -209,13 +280,12 @@ async function copiar(t,msg){
   aviso(msg);scrollTo(0,0);
 }
 function confirmar(b){if(b.dataset.ok)return true;const antes=b.textContent;b.dataset.ok=1;b.textContent='Confirmar?';setTimeout(()=>{delete b.dataset.ok;b.textContent=antes},3000);return false}
-function aba(id){for(const b of document.querySelectorAll('nav button')){const on=b.dataset.tab===id;b.setAttribute('aria-pressed',on);$(b.dataset.tab).hidden=!on}}
-
+function aba(id){for(const b of document.querySelectorAll('nav button')){const on=b.dataset.tab===id;b.setAttribute('aria-pressed',on);$(b.dataset.tab).hidden=!on}if(id==='bkp')atualizarBkp()}
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.tab)aba(d.tab);
   if(d.le){const x=linhas[d.le];preencher(x.f);for(const k of ['qtd','larg','alt','prof'])$(k).value=x.f[k]||'';ed=+d.le;$('add').textContent='Atualizar item';atualizar();scrollTo(0,0)}
-  if(d.abrir&&(!linhas.length||confirmar(b))){const p=projetos.find(x=>x.id===d.abrir);linhas=structuredClone(p.linhas);[p.cliente,p.desc,p.obs,p.nome,p.descTipo==='pct'?'pct':'rs',p.frete||'',p.freteNome||'Entrega'].forEach((v,n)=>$(CAMPOS[n]).value=v||'');limpar();gravar();desenhar();aba('orc');scrollTo(0,0)}
+  if(d.abrir&&(!linhas.length||confirmar(b))){const p=projetos.find(x=>x.id===d.abrir);linhas=structuredClone(p.linhas);[p.cliente,p.desc,p.obs,p.nome,p.descTipo==='pct'?'pct':'rs',p.frete||'',p.freteNome||'Entrega'].forEach((v,n)=>$(CAMPOS[n]).value=v||'');if(typeof p.usarSinal==='boolean'){$('usarSinal').checked=p.usarSinal;$('sinalPct').value=p.sinalPct||'';atualizarSinal()}else aplicarSinalPadrao();gravar();desenhar();aba('orc');scrollTo(0,0)}
   if(d.dp&&confirmar(b)){projetos=projetos.filter(p=>p.id!==d.dp);gravar();desenhar()}
   if(d.rm){linhas.splice(d.rm,1);limpar();gravar();desenhar()}
   if(d.del&&confirmar(b)){itens=itens.filter(i=>i.id!==d.del);limpar();gravar();desenhar()}
@@ -256,7 +326,7 @@ $('guardar').onclick=()=>{
   const nome=$('proj').value.trim(),cliente=$('cli').value.trim();
   if(!nome||!linhas.length)return aviso('Adicione itens e dê um nome ao serviço.'),scrollTo(0,0);
   const chave=(nome+'|'+cliente).toLowerCase(),velho=projetos.find(p=>(p.nome+'|'+p.cliente).toLowerCase()===chave);
-  const p={id:velho?velho.id:'p'+Date.now(),nome,cliente,desc:$('desc').value,descTipo:$('descTipo').value,frete:$('frete').value,freteNome:$('freteNome').value,obs:$('obs').value,linhas:structuredClone(linhas)};
+  const p={id:velho?velho.id:'p'+Date.now(),nome,cliente,desc:$('desc').value,descTipo:$('descTipo').value,frete:$('frete').value,freteNome:$('freteNome').value,usarSinal:$('usarSinal').checked,sinalPct:$('sinalPct').value,obs:$('obs').value,linhas:structuredClone(linhas)};
   projetos=[p,...projetos.filter(x=>x.id!==p.id)];
   gravar();desenhar();aviso('Serviço completo salvo no Cadastro.');scrollTo(0,0);
 };
@@ -264,18 +334,83 @@ $('limpar').onclick=()=>{limpar();aviso('Campos limpos.')};
 $('filtro').oninput=desenhar;
 $('orc').addEventListener('input',e=>{atualizar();texto();if(CAMPOS.includes(e.target.id))gravar()});
 $('copiar').onclick=()=>linhas.length?copiar($('txt').value,'Orçamento copiado.'):aviso('Adicione um item antes.');
-$('novo').onclick=e=>{if(!confirmar(e.target))return;linhas=[];CAMPOS.forEach(c=>$(c).value=c==='descTipo'?'rs':c==='freteNome'?'Entrega':'');limpar();gravar();desenhar();scrollTo(0,0)};
-$('exp').onclick=()=>copiar(JSON.stringify({itens,projetos}),'Backup copiado.');
-$('rest').onclick=()=>{
-  try{const novos=JSON.parse($('imp').value).itens.map(i=>{if(!i.nome||!UN[i.tipo])throw 0;return{id:String(i.id),nome:String(i.nome),tipo:i.tipo,mat:num(br(+i.mat||0)),mo:num(br(+i.mo||0)),mob:['peca','fixo','base'].includes(i.mob)?i.mob:'med',base:num(br(+i.base||1))||1,lucro:Math.max(0,Number(i.lucro)||0)}});
-  const ps=(JSON.parse($('imp').value).projetos||[]).map(p=>({...p,nome:String(p.nome),cliente:String(p.cliente||''),linhas:p.linhas.map(x=>({...x,total:+x.total||0}))}));
-  projetos=[...new Map([...projetos,...ps].map(p=>[p.id,p])).values()];
-  const m=new Map(itens.map(i=>[i.id,i]));novos.forEach(i=>m.set(i.id,i));itens=[...m.values()];
-  gravar();desenhar();$('imp').value='';aviso('Backup restaurado.')}
-  catch(e){aviso('Backup inválido. Cole o texto completo.')}
+$('novo').onclick=e=>{if(!confirmar(e.target))return;linhas=[];CAMPOS.forEach(c=>$(c).value=c==='descTipo'?'rs':c==='freteNome'?'Entrega':'');aplicarSinalPadrao();limpar();gravar();desenhar();scrollTo(0,0)};
+function montarBackup(bonito=false){
+  return JSON.stringify({versao:3,data:new Date().toISOString(),itens,projetos,config},null,bonito?2:0);
+}
+function atualizarBkp(){
+  const el=$('bkpInfo');if(!el)return;
+  const bytes=new Blob([montarBackup(false)]).size;
+  const kb=(bytes/1024).toFixed(1).replace('.',',');
+  const grande=bytes>50000;
+  el.style.color=grande?'var(--bad)':'var(--soft)';
+  el.textContent=`Salvos: ${itens.length} itens e ${projetos.length} serviços (${kb} KB).`+(grande?' Backup grande para colar no WhatsApp — prefira baixar o arquivo.':'');
+}
+function baixarBackup(ext){
+  const d=new Date(),pad=n=>String(n).padStart(2,'0');
+  const nome=`orca-facil-backup-${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}.${ext}`;
+  const tipo=ext==='json'?'application/json;charset=utf-8':'text/plain;charset=utf-8';
+  const blob=new Blob([montarBackup(true)],{type:tipo});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;a.download=nome;
+  document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  aviso(`Arquivo ${nome} baixado.`);
+}
+function restaurarTexto(raw){
+  try{
+    const obj=JSON.parse(String(raw||'').trim());
+    if(!obj||!Array.isArray(obj.itens))throw 0;
+    const safeNum=v=>typeof v==='number'?(Number.isFinite(v)?Math.max(0,v):0):num(v,true);
+    const novos=obj.itens.map((i,idx)=>{
+      if(!i||!i.nome||!UN[i.tipo])throw 0;
+      const id=i.id!=null&&String(i.id).trim()!==''?String(i.id):'i'+Date.now()+'_'+idx;
+      return{id,nome:String(i.nome),tipo:i.tipo,mat:safeNum(i.mat),mo:safeNum(i.mo),mob:['peca','fixo','base'].includes(i.mob)?i.mob:'med',base:safeNum(i.base)||1,lucro:safeNum(i.lucro)};
+    });
+    const ps=(Array.isArray(obj.projetos)?obj.projetos:[]).filter(p=>p&&p.nome&&Array.isArray(p.linhas)).map((p,idx)=>({
+      ...p,
+      id:p.id!=null&&String(p.id).trim()!==''?String(p.id):'p'+Date.now()+'_'+idx,
+      nome:String(p.nome),
+      cliente:String(p.cliente||''),
+      descTipo:p.descTipo==='pct'?'pct':'rs',
+      freteNome:p.freteNome||'Entrega',
+      linhas:p.linhas.filter(Boolean).map(x=>({...x,total:safeNum(x.total)}))
+    }));
+    projetos=[...new Map([...projetos,...ps].map(p=>[p.id,p])).values()];
+    const m=new Map(itens.map(i=>[i.id,i]));
+    novos.forEach(i=>m.set(i.id,i));
+    itens=[...m.values()].sort((a,b)=>a.nome.localeCompare(b.nome));
+      if(obj.config&&typeof obj.config==='object'){
+    config={
+      nome:String(obj.config.nome??''),
+      pix:String(obj.config.pix??''),
+      val:String(obj.config.val??''),
+      sinal:String(obj.config.sinal??'')
+    };
+    preencherEmp();
+    if(!linhas.length)aplicarSinalPadrao();
+  }
+  gravar();desenhar();atualizarBkp();
+    $('imp').value='';
+    aviso(`Backup restaurado: ${novos.length} itens e ${ps.length} serviços.`);
+  }catch(e){
+    aviso('Backup inválido. Confira se o arquivo ou texto está completo.');
+  }
+}
+$('baixarJson').onclick=()=>baixarBackup('json');
+$('baixarTxt').onclick=()=>baixarBackup('txt');
+$('impArq').onclick=()=>$('arq').click();
+$('arq').onchange=async e=>{
+  const f=e.target.files?.[0];if(!f)return;
+  try{restaurarTexto(await f.text())}
+  catch{aviso('Não foi possível ler o arquivo.')}
+  e.target.value='';
 };
+$('exp').onclick=()=>copiar(montarBackup(false),'Backup copiado.');
+$('rest').onclick=()=>restaurarTexto($('imp').value);
 (async()=>{
-  try{db=await abrir();itens=await ler('itens')||[];projetos=await ler('projetos')||[];const r=await ler('rascunho');if(r){linhas=r.linhas;CAMPOS.forEach((c,n)=>{const v=r.campos?.[n];$(c).value=c==='descTipo'?(v==='pct'?'pct':'rs'):c==='freteNome'?(v||'Entrega'):(v||'')})}}
+  try{db=await abrir();itens=await ler('itens')||[];projetos=await ler('projetos')||[];config=await ler('config')||config;preencherEmp();const r=await ler('rascunho');if(r){linhas=r.linhas||[];CAMPOS.forEach((c,n)=>{const v=r.campos?.[n];$(c).value=c==='descTipo'?(v==='pct'?'pct':'rs'):c==='freteNome'?(v||'Entrega'):(v||'')});if(typeof r.usarSinal==='boolean'){$('usarSinal').checked=r.usarSinal;$('sinalPct').value=r.sinalPct||'';atualizarSinal()}else aplicarSinalPadrao()}else aplicarSinalPadrao()}
   catch(e){db=null;aviso('Este navegador bloqueou o salvamento. Nada ficará guardado.')}
   limpar();desenhar();
 })();
